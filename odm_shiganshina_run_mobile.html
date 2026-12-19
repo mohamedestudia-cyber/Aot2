@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ODM: Shiganshina Run — Fan Game</title>
+<style>
+  :root{--gold:#e5b65f;--glass:rgba(8,15,20,.78);--line:rgba(230,239,235,.25)}
+  *{box-sizing:border-box}
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9bb2b5;color:#fff;font-family:system-ui,-apple-system,Segoe UI,sans-serif;touch-action:none}
+  canvas{display:block}
+  #hud{position:fixed;inset:0;pointer-events:none}
+  #top{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+  .panel{background:var(--glass);border:1px solid var(--line);border-radius:10px;padding:9px 12px;backdrop-filter:blur(8px);box-shadow:0 4px 20px #0003}
+  #mission{font-size:12px;line-height:1.35;max-width:65vw}
+  #mission b{color:var(--gold);letter-spacing:.08em}
+  #stats{font-size:11px;text-align:right;min-width:112px}
+  .bar{height:5px;width:100px;background:#ffffff30;border-radius:9px;margin:5px 0 0 auto;overflow:hidden}
+  .bar i{display:block;height:100%;width:100%;background:#e5b65f}
+  #hint{position:absolute;top:84px;left:50%;transform:translateX(-50%);font-size:11px;color:#fff;background:#071117a8;padding:6px 10px;border-radius:20px;white-space:nowrap;text-align:center}
+  #center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:22px;height:22px;border:1px solid #fff9;border-radius:50%;opacity:.75}
+  #center:before,#center:after{content:"";position:absolute;background:#fff9}
+  #center:before{width:1px;height:34px;left:10px;top:-7px}
+  #center:after{height:1px;width:34px;top:10px;left:-7px}
+  #controls{position:absolute;inset:auto 0 0;height:190px;pointer-events:none}
+  #stickZone{position:absolute;left:18px;bottom:18px;width:138px;height:138px;border-radius:50%;background:#09141b55;border:1px solid #ffffff55;pointer-events:auto;touch-action:none}
+  #stick{position:absolute;left:39px;top:39px;width:60px;height:60px;border-radius:50%;background:#e5b65f99;border:2px solid #fff9;box-shadow:0 3px 12px #0005}
+  #buttons{position:absolute;right:14px;bottom:14px;width:210px;height:165px;pointer-events:none}
+  .btn{position:absolute;border:1px solid #ffffff8c;background:#0a1720c9;color:#fff;border-radius:50%;width:58px;height:58px;font-size:10px;font-weight:800;letter-spacing:.03em;pointer-events:auto;touch-action:none;box-shadow:0 4px 12px #0005}
+  .btn:active,.btn.active{background:#bd873e;color:#101820;transform:scale(.96)}
+  #leftHook{left:0;top:16px} #rightHook{right:0;top:16px}
+  #gas{left:76px;top:0;width:62px;height:62px;background:#8b6729e8}
+  #attack{left:76px;top:83px} #jump{right:0;top:91px;width:52px;height:52px}
+  #menuBtn{position:absolute;right:12px;top:70px;pointer-events:auto;border:1px solid var(--line);background:var(--glass);color:white;border-radius:8px;padding:7px 10px;font-size:11px}
+  #overlay{position:fixed;inset:0;background:linear-gradient(120deg,#09131beF,#17242bdc),radial-gradient(circle at 70% 20%,#65706c,transparent 50%);display:flex;align-items:center;justify-content:center;padding:22px;z-index:5}
+  #card{width:min(540px,100%);background:#101a20ed;border:1px solid #ffffff30;border-radius:16px;padding:25px;box-shadow:0 20px 70px #0008}
+  h1{font-size:clamp(28px,7vw,48px);line-height:.95;margin:8px 0 12px;letter-spacing:-.05em}
+  .eyebrow{color:var(--gold);font-size:11px;letter-spacing:.2em;font-weight:900}
+  #card p{color:#c8d1d1;font-size:14px;line-height:1.55}
+  #start{background:var(--gold);border:0;border-radius:8px;padding:13px 18px;font-weight:900;color:#111a1e;width:100%;font-size:14px;margin-top:8px}
+  #small{font-size:11px!important;color:#9eacad!important}
+  #toast{position:absolute;bottom:200px;left:50%;transform:translateX(-50%);background:#071117d9;border:1px solid #ffffff33;border-radius:20px;padding:8px 12px;font-size:12px;opacity:0;transition:opacity .2s;white-space:nowrap}
+  #toast.show{opacity:1}
+  @media(min-width:850px){#controls{height:160px}#stickZone{width:120px;height:120px}#stick{left:32px;top:32px}#hint{top:auto;bottom:18px;left:50%;}}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div id="top">
+    <div class="panel" id="mission"><b>OPERACIÓN · SHIGANSHINA</b><br>Practica el equipo de maniobras<br><span id="objective">Llega al punto de entrenamiento.</span></div>
+    <div class="panel" id="stats">GAS <span id="gasNum">100</span>%<div class="bar"><i id="gasBar"></i></div><div style="margin-top:5px">VELOCIDAD <span id="speed">0</span></div></div>
+  </div>
+  <div id="hint">Joystick: moverte · Arrastra la pantalla: cámara · Ganchos: balancearte</div>
+  <div id="center"></div>
+  <button id="menuBtn">PAUSA</button>
+  <div id="controls">
+    <div id="stickZone"><div id="stick"></div></div>
+    <div id="buttons">
+      <button class="btn" id="leftHook">GANCHO<br>IZQ</button>
+      <button class="btn" id="rightHook">GANCHO<br>DER</button>
+      <button class="btn" id="gas">GAS</button>
+      <button class="btn" id="attack">CORTE</button>
+      <button class="btn" id="jump">SALTO</button>
+    </div>
+  </div>
+  <div id="toast"></div>
+</div>
+<div id="overlay">
+  <div id="card">
+    <div class="eyebrow">FAN-MADE · EXPERIENCIA 3D</div>
+    <h1>ODM:<br>SHIGANSHINA RUN</h1>
+    <p>Un pequeño juego 3D jugable para móvil. Explora los tejados, usa los dos ganchos, impulsa tu movimiento y practica contra titanes de entrenamiento.</p>
+    <p><b>Controles:</b> joystick para moverte · arrastra la zona libre para mirar · GANCHO IZQ/DER para enganchar edificios · GAS para impulsarte · SALTO y CORTE.</p>
+    <p id="small">Esta versión usa modelos geométricos originales de prueba, no modelos oficiales ni assets extraídos del anime. Es una base jugable ampliable, no un juego AAA completo.</p>
+    <button id="start">ENTRAR EN SHIGANSHINA</button>
+  </div>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9db5b8);
+scene.fog = new THREE.Fog(0x9db5b8, 65, 230);
+const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, .1, 500);
+const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xdcecff,0x59604b,2.0));
+const sun = new THREE.DirectionalLight(0xffe4bd,2.1);
+sun.position.set(-45,75,35); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); scene.add(sun);
+
+const mat=(color,rough=.85)=>new THREE.MeshStandardMaterial({color,roughness:rough});
+const groundMat=mat(0x68765c), stone=mat(0x8c9188), roofMat=mat(0x53636a), dark=mat(0x27343a), wood=mat(0x806448), skin=mat(0xc69b7a), jacket=mat(0x8b9b8c), cape=mat(0x6e806b), titanSkin=mat(0xb78d78);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),groundMat);ground.rotation.x=-Math.PI/2;ground.position.y=-.15;ground.receiveShadow=true;scene.add(ground);
+
+function box(parent,x,y,z,w,h,d,material,cast=true){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=true;parent.add(m);return m;
+}
+function building(x,z,w,h,d){
+ const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+ box(g,0,h/2,0,w,h,d,stone);
+ const roof=box(g,0,h+.25,0,w*1.12,.5,d*1.12,roofMat);
+ // roof ridge
+ const ridge=box(g,0,h+.55,0,w*1.1,.18,.22,dark);
+ for(let yy=2;yy<h-1;yy+=2.4)for(let xx=-w/2+1;xx<w/2-.5;xx+=2.1){
+  const win=box(g,xx,yy,d/2+.015,.8,1,.08,mat(0x344a50),false);
+ }
+ return {group:g,anchor:new THREE.Vector3(x,h+1,z),w,h,d};
+}
+const buildings=[];
+for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
+ if(Math.abs(i)<2&&Math.abs(j)<2)continue;
+ const x=i*17+(Math.random()-.5)*3,z=j*17+(Math.random()-.5)*3;
+ const h=7+Math.random()*12,w=7+Math.random()*3,d=7+Math.random()*3;
+ buildings.push(building(x,z,w,h,d));
+}
+// wall ring and towers
+for(let i=0;i<32;i++){
+ const a=i/32*Math.PI*2, r=90, x=Math.cos(a)*r,z=Math.sin(a)*r;
+ const wall=box(scene,x,10,z,12,20,5,mat(0xaaa99c));
+ wall.rotation.y=-a;
+}
+for(let i=0;i<12;i++){
+ const a=i/12*Math.PI*2,x=Math.cos(a)*70,z=Math.sin(a)*70;
+ const t=building(x,z,9,24,9); buildings.push(t);
+}
+// scattered trees
+for(let i=0;i<55;i++){
+ const x=(Math.random()-.5)*150,z=(Math.random()-.5)*150;
+ if(Math.abs(x)<20&&Math.abs(z)<20)continue;
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.25,.4,3,6),wood);trunk.position.set(x,1.5,z);trunk.castShadow=true;scene.add(trunk);
+ const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(2.2,1),mat(0x536d50));crown.position.set(x,4,z);crown.castShadow=true;scene.add(crown);
+}
+
+function makeSoldier(){
+ const g=new THREE.Group();
+ const torso=box(g,0,1.65,0,.72,.95,.42,jacket);
+ box(g,0,2.35,0,.62,.18,.4,cape);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.27,12,10),skin);head.position.y=2.35;g.add(head);
+ const hair=new THREE.Mesh(new THREE.SphereGeometry(.28,10,8),mat(0x4c4034));hair.scale.set(1, .65,1);hair.position.set(0,2.52,0);g.add(hair);
+ for(const s of [-1,1]){
+  const leg=box(g,s*.2,.65,0,.25,.8,.3,dark);leg.userData.leg=true;
+  box(g,s*.48,1.65,0,.2,.65,.25,wood);
+  box(g,s*.48,1.2,.08,.23,.12,.28,dark);
+ }
+ // ODM packs
+ box(g,-.48,1.35,-.18,.18,.55,.25,stone);box(g,.48,1.35,-.18,.18,.55,.25,stone);
+ return g;
+}
+const player=makeSoldier();scene.add(player);player.position.set(0,0,0);
+const velocity=new THREE.Vector3(), move=new THREE.Vector3(), cameraTarget=new THREE.Vector3();
+let yaw=0,pitch=-.12,gas=100,active=false,hookL=null,hookR=null,attackTimer=0,score=0;
+const ropeMat=new THREE.LineBasicMaterial({color:0xe6e1d1});
+function addHook(side){
+ const origin=player.position.clone().add(new THREE.Vector3(side*.35,1.55,0));
+ let best=null,dist=42;
+ const dir=new THREE.Vector3(Math.sin(yaw+side*.18),.15,-Math.cos(yaw+side*.18)).normalize();
+ for(const b of buildings){
+  const p=b.anchor.clone(),v=p.clone().sub(origin),along=v.dot(dir);
+  if(along>3&&along<dist&&v.clone().sub(dir.clone().multiplyScalar(along)).length()<13){best={point:p,dist:along};dist=along;}
+ }
+ if(!best){
+  const p=origin.clone().add(dir.multiplyScalar(24));p.y=Math.max(5,p.y+5);best={point:p,dist:24};
+ }
+ const line=new THREE.BufferGeometry().setFromPoints([origin,best.point]);
+ const rope=new THREE.Line(line,ropeMat);scene.add(rope);
+ const hook={point:best.point,rope,side};if(side<0)hookL=hook;else hookR=hook;
+ toast(side<0?'Gancho izquierdo conectado':'Gancho derecho conectado');
+}
+function releaseHook(side){const h=side<0?hookL:hookR;if(h){scene.remove(h.rope);if(side<0)hookL=null;else hookR=null;}}
+function updateRopes(){
+ for(const h of [hookL,hookR])if(h){
+  const start=player.position.clone().add(new THREE.Vector3(h.side*.35,1.55,0));
+  h.rope.geometry.setFromPoints([start,h.point]);
+  const pull=h.point.clone().sub(player.position.clone().add(new THREE.Vector3(0,1,0))).normalize();
+  velocity.addScaledVector(pull,.035);
+  const dist=player.position.distanceTo(h.point);
+  if(dist>34){releaseHook(h.side);}
+ }
+}
+function makeTitan(x,z,scale=1){
+ const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(scale);
+ const body= new THREE.Mesh(new THREE.CapsuleGeometry(.8,2.6,5,8),titanSkin);body.position.y=2.2;body.castShadow=true;g.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.7,12,10),skin);head.position.y=4.2;head.castShadow=true;g.add(head);
+ for(const s of [-1,1]){
+  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.28,1.8,4,7),titanSkin);arm.position.set(s*1.05,2.5,0);arm.rotation.z=s*.2;g.add(arm);
+  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.35,1.4,4,7),titanSkin);leg.position.set(s*.42,.65,0);g.add(leg);
+ }
+ scene.add(g);return {group:g,phase:Math.random()*6};
+}
+const titans=[makeTitan(22,-28,1.3),makeTitan(-38,25,1.8),makeTitan(52,42,1.1),makeTitan(-58,-42,1.5)];
+// simple objective marker
+const marker=new THREE.Mesh(new THREE.TorusGeometry(2,.16,8,24),new THREE.MeshBasicMaterial({color:0xffd06e}));
+marker.rotation.x=Math.PI/2;marker.position.set(0,.3,-38);scene.add(marker);
+
+const joy={x:0,y:0}, stickZone=document.getElementById('stickZone'),stick=document.getElementById('stick');
+let joyId=null;
+function setJoy(e){const r=stickZone.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=(e.clientX-cx)/48,dy=(e.clientY-cy)/48;const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l;}joy.x=dx;joy.y=dy;stick.style.transform=`translate(${dx*34}px,${dy*34}px)`;}
+stickZone.addEventListener('pointerdown',e=>{joyId=e.pointerId;stickZone.setPointerCapture(joyId);setJoy(e);});
+stickZone.addEventListener('pointermove',e=>{if(e.pointerId===joyId)setJoy(e);});
+function endJoy(e){if(e.pointerId===joyId){joyId=null;joy.x=joy.y=0;stick.style.transform='translate(0,0)';}}
+stickZone.addEventListener('pointerup',endJoy);stickZone.addEventListener('pointercancel',endJoy);
+
+let lookId=null,lastX=0,lastY=0;
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.clientX<innerWidth*.35&&e.clientY>innerHeight*.55)return;lookId=e.pointerId;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(lookId);});
+renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerId===lookId){yaw-=(e.clientX-lastX)*.006;pitch=Math.max(-.8,Math.min(.45,pitch+(e.clientY-lastY)*.004));lastX=e.clientX;lastY=e.clientY;}});
+function stopLook(e){if(e.pointerId===lookId)lookId=null;}
+renderer.domElement.addEventListener('pointerup',stopLook);renderer.domElement.addEventListener('pointercancel',stopLook);
+
+function bindHold(id,down,up){
+ const el=document.getElementById(id);
+ el.addEventListener('pointerdown',e=>{e.preventDefault();el.classList.add('active');down();});
+ const end=e=>{el.classList.remove('active');up&&up();};
+ el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);el.addEventListener('pointerleave',e=>{if(e.buttons===0)end(e);});
+}
+bindHold('leftHook',()=>addHook(-1),()=>releaseHook(-1));
+bindHold('rightHook',()=>addHook(1),()=>releaseHook(1));
+let boosting=false;bindHold('gas',()=>boosting=true,()=>boosting=false);
+document.getElementById('jump').addEventListener('pointerdown',e=>{e.preventDefault();if(Math.abs(velocity.y)<.22)velocity.y=.34;});
+document.getElementById('attack').addEventListener('pointerdown',e=>{e.preventDefault();attackTimer=.35;});
+function toast(t){const el=document.getElementById('toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove('show'),1400);}
+document.getElementById('menuBtn').onclick=()=>{active=false;document.getElementById('overlay').style.display='flex';document.getElementById('start').textContent='VOLVER AL JUEGO';};
+document.getElementById('start').onclick=()=>{document.getElementById('overlay').style.display='none';active=true;toast('¡Equipo ODM listo!');};
+const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'&&active&&Math.abs(velocity.y)<.22)velocity.y=.34;if(e.code==='KeyQ')addHook(-1);if(e.code==='KeyE')addHook(1);if(e.code==='KeyF')attackTimer=.35;if(e.code==='ShiftLeft')boosting=true;});
+addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyQ')releaseHook(-1);if(e.code==='KeyE')releaseHook(1);if(e.code==='ShiftLeft')boosting=false;});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+const clock=new THREE.Clock();
+function animate(){
+ requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.035),time=clock.elapsedTime;
+ marker.rotation.z+=dt*.8;marker.position.y=.35+Math.sin(time*2)*.18;
+ if(active){
+  const forward=(joy.y*-1)+(keys.KeyW?1:0)-(keys.KeyS?1:0);
+  const strafe=joy.x+(keys.KeyD?1:0)-(keys.KeyA?1:0);
+  const fwd=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw));
+  const right=new THREE.Vector3(Math.cos(yaw),0,Math.sin(yaw));
+  move.copy(fwd).multiplyScalar(forward).addScaledVector(right,strafe);
+  if(move.length()>1)move.normalize();
+  const accel=boosting&&gas>0? .035:.014;
+  velocity.x+=move.x*accel;velocity.z+=move.z*accel;
+  if(boosting&&gas>0){velocity.addScaledVector(fwd,.035);gas=Math.max(0,gas-19*dt);}
+  else gas=Math.min(100,gas+5*dt);
+  if(hookL||hookR)updateRopes();
+  velocity.y-=.018;
+  player.position.addScaledVector(velocity,dt*60);
+  if(player.position.y<0){player.position.y=0;velocity.y=0;}
+  velocity.x*=Math.pow(.985,dt*60);velocity.z*=Math.pow(.985,dt*60);
+  const horizontal=Math.hypot(velocity.x,velocity.z);
+  if(move.lengthSq()>.01)player.rotation.y=Math.atan2(velocity.x,-velocity.z);
+  player.position.x=Math.max(-115,Math.min(115,player.position.x));player.position.z=Math.max(-115,Math.min(115,player.position.z));
+  // simple titan patrols
+  for(const t of titans){t.phase+=dt*.35;t.group.position.x+=Math.sin(t.phase)*dt*.7;t.group.position.z+=Math.cos(t.phase*.8)*dt*.55;t.group.rotation.y=Math.sin(t.phase)*.25;}
+  if(attackTimer>0){attackTimer-=dt;for(const t of titans){if(player.position.distanceTo(t.group.position)<5){t.group.position.x+=Math.sin(yaw)*.25;t.group.position.z-=Math.cos(yaw)*.25;score++;toast('¡Impacto de entrenamiento!');}}}
+  const dist=player.position.distanceTo(marker.position);
+  if(dist<5)document.getElementById('objective').textContent='¡Punto alcanzado! Sigue practicando el equipo ODM.';
+  document.getElementById('gasNum').textContent=Math.round(gas);
+  document.getElementById('gasBar').style.width=gas+'%';
+  document.getElementById('speed').textContent=Math.round(horizontal*60);
+ }
+ const camOffset=new THREE.Vector3(Math.sin(yaw)*-8,4.2-pitch*3,Math.cos(yaw)*-8);
+ camera.position.lerp(player.position.clone().add(camOffset),.12);
+ cameraTarget.copy(player.position).add(new THREE.Vector3(0,1.5,0));
+ camera.lookAt(cameraTarget);
+ renderer.render(scene,camera);
+}
+animate();
+</script>
+</body>
+</html>
